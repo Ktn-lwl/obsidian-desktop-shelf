@@ -79,7 +79,7 @@ export class DesktopLibrarySettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Clear library',
-				desc: 'Delete the active catalog and cached images. Your PDFs and watched folders are kept. Requires confirmation.',
+				desc: 'Clear book records and cached images. Your PDFs and watched folders are kept. Requires confirmation.',
 				action: () => new ClearLibraryModal(this.app, this.plugin).open(),
 				disabled: () =>
 					!this.plugin.hasValidSaveDirectory || this.plugin.library.isClearing,

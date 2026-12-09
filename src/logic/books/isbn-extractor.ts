@@ -20,11 +20,13 @@ interface PdfPage {
 interface PdfDocument {
 	numPages: number;
 	getPage: (page: number) => Promise<PdfPage>;
-	destroy: () => Promise<void>;
 }
 
 interface PdfJsApi {
-	getDocument: (options: { data: Uint8Array }) => { promise: Promise<PdfDocument> };
+	getDocument: (options: { data: Uint8Array }) => {
+		promise: Promise<PdfDocument>;
+		destroy: () => Promise<void>;
+	};
 }
 
 async function discoverISBNs(filePath: string, signal?: AbortSignal) {
@@ -94,23 +96,36 @@ async function extractText(filePath: string): Promise<string | null> {
 	}
 }
 
+// PDF.js can leave an operation pending when loading is interrupted. Wake the
+// scanner on abort so its finally blocks can release the page and loading task.
+async function waitForPdf<T>(operation: Promise<T>, signal?: AbortSignal): Promise<T> {
+	if (!signal) return operation;
+	let onAbort: () => void;
+	const cancelled = new Promise<never>((_, reject) => {
+		onAbort = () => reject(new DOMException('Refresh cancelled', 'AbortError'));
+		if (signal.aborted) onAbort();
+		else signal.addEventListener('abort', onAbort, { once: true });
+	});
+	try {
+		return await Promise.race([operation, cancelled]);
+	} finally {
+		signal.removeEventListener('abort', onAbort!);
+	}
+}
+
 async function* extractPdfPages(
 	filePath: string,
 	includeLastPages = false,
 	signal?: AbortSignal,
 ): AsyncGenerator<string> {
-	let doc: PdfDocument | undefined;
-
+	throwIfAborted(signal);
+	const pdfjs = (await loadPdfJs()) as PdfJsApi;
+	throwIfAborted(signal);
+	const buf = await readFile(filePath, { signal });
+	throwIfAborted(signal);
+	const task = pdfjs.getDocument({ data: new Uint8Array(buf) });
 	try {
-		throwIfAborted(signal);
-		const pdfjs = (await loadPdfJs()) as PdfJsApi;
-		throwIfAborted(signal);
-		const buf = await readFile(filePath, { signal });
-		throwIfAborted(signal);
-		const data = new Uint8Array(buf);
-		const loadedDoc: PdfDocument = await pdfjs.getDocument({ data }).promise;
-		doc = loadedDoc;
-
+		const loadedDoc = await waitForPdf(task.promise, signal);
 		const scanCount = Math.ceil(loadedDoc.numPages * PAGE_SCAN_RATIO);
 		const pagesToScan = new Set<number>();
 		for (let pageNumber = 1; pageNumber <= scanCount; pageNumber++) {
@@ -128,10 +143,10 @@ async function* extractPdfPages(
 
 		for (const pageNumber of pagesToScan) {
 			throwIfAborted(signal);
-			const page = await loadedDoc.getPage(pageNumber);
+			const page = await waitForPdf(loadedDoc.getPage(pageNumber), signal);
 			try {
 				throwIfAborted(signal);
-				const content = await page.getTextContent();
+				const content = await waitForPdf(page.getTextContent(), signal);
 				throwIfAborted(signal);
 				yield content.items.map((item: { str?: string }) => item.str ?? '').join(' ');
 			} finally {
@@ -139,7 +154,7 @@ async function* extractPdfPages(
 			}
 		}
 	} finally {
-		await doc?.destroy();
+		await task.destroy();
 	}
 }
 export { discoverISBNs, extractISBNs, extractText };

@@ -24,7 +24,7 @@ export function resolvePdfFile(app: App, filepath: string): TFile {
 			}
 		}
 	}
-	const file = app.vault.getFileByPath(`file:${filepath.replace(/\\/g, '/')}`);
+	const file = app.vault.getFileByPath(`file:${filepath.split(sep).join('/')}`);
 	if (!file) throw new NativePdfUnavailableError();
 	return file;
 }

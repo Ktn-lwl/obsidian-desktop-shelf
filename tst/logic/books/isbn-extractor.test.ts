@@ -24,6 +24,28 @@ describe('discoverISBNs', () => {
 		expect(result.ISBN10).toBe('0999999990');
 	}, 15000);
 
+	it('destroys a still-loading PDF when the scan is cancelled', async () => {
+		const controller = new AbortController();
+		const destroy = vi.fn(async () => {});
+		const getDocument = vi.fn(() => ({ promise: new Promise<never>(() => {}), destroy }));
+		vi.mocked(loadPdfJs).mockResolvedValueOnce({ getDocument });
+		const scan = discoverISBNs(BOOK_PATH, controller.signal);
+		await vi.waitFor(() => expect(getDocument).toHaveBeenCalledOnce());
+		controller.abort();
+		await expect(scan).rejects.toMatchObject({ name: 'AbortError' });
+		expect(destroy).toHaveBeenCalledOnce();
+	});
+
+	it('destroys the loading task and propagates a failed PDF load', async () => {
+		const error = new Error('Could not load document');
+		const destroy = vi.fn(async () => {});
+		vi.mocked(loadPdfJs).mockResolvedValueOnce({
+			getDocument: () => ({ promise: Promise.reject(error), destroy }),
+		});
+		await expect(discoverISBNs(BOOK_PATH)).rejects.toBe(error);
+		expect(destroy).toHaveBeenCalledOnce();
+	});
+
 	it('cleans up the current page and document when cancelled during extraction', async () => {
 		const controller = new AbortController();
 		const cleanup = vi.fn();
@@ -36,7 +58,7 @@ describe('discoverISBNs', () => {
 			cleanup,
 		}));
 		vi.mocked(loadPdfJs).mockResolvedValueOnce({
-			getDocument: () => ({ promise: Promise.resolve({ numPages: 200, getPage, destroy }) }),
+			getDocument: () => ({ promise: Promise.resolve({ numPages: 200, getPage }), destroy }),
 		} as Awaited<ReturnType<typeof loadPdfJs>>);
 		await expect(discoverISBNs(BOOK_PATH, controller.signal)).rejects.toMatchObject({
 			name: 'AbortError',
@@ -58,8 +80,8 @@ describe('discoverISBNs', () => {
 				promise: Promise.resolve({
 					numPages: 200,
 					getPage,
-					destroy: async () => {},
 				}),
+				destroy: async () => {},
 			}),
 		} as Awaited<ReturnType<typeof loadPdfJs>>);
 
@@ -81,8 +103,8 @@ describe('discoverISBNs', () => {
 				promise: Promise.resolve({
 					numPages: 200,
 					getPage,
-					destroy: async () => {},
 				}),
+				destroy: async () => {},
 			}),
 		} as Awaited<ReturnType<typeof loadPdfJs>>);
 
@@ -105,8 +127,8 @@ describe('discoverISBNs', () => {
 				promise: Promise.resolve({
 					numPages: 200,
 					getPage,
-					destroy: async () => {},
 				}),
+				destroy: async () => {},
 			}),
 		} as Awaited<ReturnType<typeof loadPdfJs>>);
 
@@ -127,8 +149,8 @@ describe('discoverISBNs', () => {
 				promise: Promise.resolve({
 					numPages: 200,
 					getPage,
-					destroy: async () => {},
 				}),
+				destroy: async () => {},
 			}),
 		} as Awaited<ReturnType<typeof loadPdfJs>>);
 
