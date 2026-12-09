@@ -6,13 +6,13 @@ import { requestUrl } from 'obsidian';
 import { access, mkdir, rename, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { delay, throwIfAborted } from '../utils/cancellation';
+import { COVER_EXTENSIONS } from './cover-files';
 
 const MAX_METADATA_RETRIES = 3;
 const INITIAL_RETRY_DELAY_MS = 500;
 const MAX_RETRY_DELAY_MS = 10_000;
 const MAX_SERVER_RETRY_DELAY_MS = 5 * 60 * 1000;
 const OPEN_LIBRARY_REQUEST_INTERVAL_MS = 1_000;
-const IMAGE_EXTENSIONS = ['.jpg', '.png', '.webp', '.gif', '.avif', '.bmp', '.tif', '.svg'];
 const PROJECT_URL = 'https://github.com/Ktn-lwl/obsidian-desktop-shelf';
 let openLibraryQueue: Promise<void> = Promise.resolve();
 let nextOpenLibraryRequestAt = 0;
@@ -31,7 +31,7 @@ export class EgressClient {
 	): Promise<string | undefined> {
 		this.checkNetworkAccess(signal);
 		assertISBN(isbn);
-		for (const extension of IMAGE_EXTENSIONS) {
+		for (const extension of COVER_EXTENSIONS) {
 			const cachedImage = join(this.plugin.imagesDir, `${isbn}${extension}`);
 			if (await this.exists(cachedImage)) {
 				return cachedImage;

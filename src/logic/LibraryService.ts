@@ -130,13 +130,11 @@ export class LibraryService {
 		if (this.clearPromise) return this.clearPromise;
 		this.clearPromise = this.enqueue(async () => {
 			this.reportStatus('Clearing library…');
-			// Folder settings normally live in the catalog. Retain them locally first.
-			await this.plugin.saveSettings();
 			// Empty shelves unload their cards and abort preview generation.
 			await waitForPreviews();
-			await this.store.clear();
+			const cleared = await this.store.clear(this.plugin.settings.watchedFolders);
 			this.problems = [];
-			this.adopt({ lastUpdated: 0, data: {} });
+			this.adopt(cleared);
 		}).then(
 			() => {
 				this.clearPromise = undefined;

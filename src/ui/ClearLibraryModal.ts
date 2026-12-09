@@ -6,7 +6,7 @@ export class ClearLibraryModal extends Modal {
 		super(app);
 		this.setTitle('Clear library?');
 		this.contentEl.createEl('p', {
-			text: 'Permanently delete the catalog, manual edits, downloaded covers, and PDF previews from the active save directory. Your original files and watched folders are kept. Refresh rebuilds the library. This cannot be undone.',
+			text: 'Permanently delete book records, manual edits, downloaded covers, and PDF previews from the active library. Your original files and watched folders are kept. Refresh rebuilds the library. This cannot be undone.',
 		});
 		this.contentEl.createEl('p', { text: `Active library: ${plugin.catalogDir}` });
 		this.contentEl.createEl('p', {

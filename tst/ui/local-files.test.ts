@@ -107,6 +107,30 @@ describe('local PDF actions', () => {
 });
 
 describe('native PDF compatibility adapter', () => {
+	it.each([
+		['posix', '/books/topic\\notes.pdf', 'file:/books/topic\\notes.pdf'],
+		['win32', 'C:\\Books\\notes.pdf', 'file:C:/Books/notes.pdf'],
+		['win32', '\\\\server\\share\\notes.pdf', 'file://server/share/notes.pdf'],
+	] as const)(
+		'preserves filename characters and separators for %s paths: %s',
+		async (platform, path, expected) => {
+			vi.doMock('node:path', async () => {
+				const actual = await vi.importActual<typeof import('node:path')>('node:path');
+				return { ...actual, ...actual[platform] };
+			});
+			vi.resetModules();
+			try {
+				const { resolvePdfFile: resolveForPlatform } =
+					await import('../../src/ui/native-pdf');
+				const { app, vault } = workspace();
+				expect(resolveForPlatform(app, path).path).toBe(expected);
+				expect(vault.getFileByPath).toHaveBeenCalledExactlyOnceWith(expected);
+			} finally {
+				vi.doUnmock('node:path');
+				vi.resetModules();
+			}
+		},
+	);
 	it('passes spaces, Unicode, # and % literally rather than URL encoding', () => {
 		const { app, vault } = workspace();
 		const path = '/books/日本語 #100%.pdf';

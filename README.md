@@ -1,4 +1,4 @@
-# Obsidian Desktop Library
+# Desktop Shelf
 
 ## Problem
 
@@ -8,25 +8,34 @@ I have a lot of e-textbooks. Whenever I want to learn a new topic, I usually get
 
 A library plugin that syncs textbooks from anywhere on the local filesystem and renders a bookshelf view inside Obsidian, without copying files into a vault.
 
-## Installation (CSCI 310 Students)
+## Installation
 
-Desktop Shelf is not available in Obsidian’s community plugin marketplace yet. Install it manually by cloning and building it inside each vault where you want to use it.
+Desktop Shelf requires desktop Obsidian 1.14.2 or newer. Install it in each vault where you want to use it.
 
-Before starting, install Git and Node.js 22.12+ or 24+ with npm. Use desktop Obsidian 1.14.2 or newer. Replace the example vault path below with the folder containing your vault’s `.obsidian` directory, keeping the quotes if the path contains spaces.
+### Install a GitHub release
 
-### macOS and Linux
+1. Open [GitHub releases](https://github.com/Ktn-lwl/obsidian-desktop-shelf/releases) and select a published release. If none is available yet, build from source below.
+2. Download `main.js`, `manifest.json`, and `styles.css` from that release’s assets.
+3. Create `<vault>/.obsidian/plugins/desktop-shelf/` and place all three files directly in that folder.
+4. Follow **Enable the plugin** below. Git and Node.js are not needed for this installation method.
+
+### Build from source
+
+Install Git and Node.js 22.12+ or 24+ with npm. Replace the example vault path below with the folder containing your vault’s `.obsidian` directory, keeping the quotes if the path contains spaces.
+
+#### macOS and Linux
 
 Run this in a terminal using Bash or Zsh:
 
 ```bash
 cd "/path/to/your/vault" \
   && mkdir -p .obsidian/plugins && cd .obsidian/plugins \
-  && git clone https://github.com/Ktn-lwl/obsidian-desktop-shelf.git \
-  && cd obsidian-desktop-shelf \
+  && git clone https://github.com/Ktn-lwl/obsidian-desktop-shelf.git desktop-shelf \
+  && cd desktop-shelf \
   && npm ci && npm run build
 ```
 
-### Windows
+#### Windows
 
 Run this in PowerShell (Windows PowerShell 5.1 or PowerShell 7+):
 
@@ -36,9 +45,9 @@ Run this in PowerShell (Windows PowerShell 5.1 or PowerShell 7+):
     Set-Location -LiteralPath 'C:\path\to\your\vault'
     New-Item -ItemType Directory -Force -Path '.obsidian\plugins' | Out-Null
     Set-Location -LiteralPath '.obsidian\plugins'
-    git clone https://github.com/Ktn-lwl/obsidian-desktop-shelf.git
+    git clone https://github.com/Ktn-lwl/obsidian-desktop-shelf.git desktop-shelf
     if ($LASTEXITCODE -ne 0) { throw 'Git clone failed.' }
-    Set-Location -LiteralPath 'obsidian-desktop-shelf'
+    Set-Location -LiteralPath 'desktop-shelf'
     npm.cmd ci
     if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
     npm.cmd run build
@@ -48,7 +57,7 @@ Run this in PowerShell (Windows PowerShell 5.1 or PowerShell 7+):
 
 ### Enable the plugin
 
-1. Wait for the build to finish successfully. The plugin folder should contain `main.js`, `manifest.json`, and `styles.css` directly under `<vault>/.obsidian/plugins/obsidian-desktop-shelf/`.
+1. Confirm that `main.js`, `manifest.json`, and `styles.css` are directly under `<vault>/.obsidian/plugins/desktop-shelf/`. If building from source, wait for the build to finish successfully.
 2. Restart Obsidian, then open **Settings → Community plugins**.
 3. Turn off **Restricted mode** if it is enabled, then enable **Desktop Shelf** in the installed plugins list.
 4. Open **Settings → Desktop Shelf** to add watched folders, or open **My library** to use the shared catalog.
@@ -61,7 +70,7 @@ Select **Settings → Desktop Shelf → Save directory** to choose an existing l
 
 Existing data is not moved automatically. To keep your library when changing locations, close Obsidian and copy the existing `.obsidian-desktop-shelf` folder into the selected folder before reopening it. Selecting a folder without an existing catalog creates a new catalog using the current watched folders.
 
-Select **Settings → Desktop Shelf → Clear library** and confirm to permanently remove `Catalog.json`, manual edits, downloaded covers, and cached PDF previews from the active library. Your PDFs, watched folders, and unrelated files are kept. Clearing waits for active library operations and preview generation; **Refresh** or reopening Obsidian rebuilds the catalog. Close other vaults sharing this catalog first so they cannot restore cached data. If you have selected a new save directory without reloading, clearing still applies to the active location shown in the confirmation.
+Select **Settings → Desktop Shelf → Clear library** and confirm to permanently remove book records, manual edits, downloaded covers, and cached PDF previews from the active library. The shared `Catalog.json` retains the latest watched-folder list so every vault can rebuild from the same folders. Your PDFs and unrelated files are kept. Clearing waits for active library operations and preview generation. Select **Refresh** or reopen Obsidian to rebuild the library. Close other vaults sharing this catalog first so they cannot restore cached data. If you have selected a new save directory without reloading, clearing still applies to the active location shown in the confirmation.
 
 ## Shared folder settings
 
@@ -110,7 +119,7 @@ Since scanning arbitrary filesystem locations (and later, the shared catalog) bo
 
 ### Library Configuration + Population
 
-The user provides one or more top-level directories for the plugin to scan for PDFs. These directories are saved in the plugin's settings so future scans don't require re-prompting. On each scan (manual or periodic), the plugin walks those directories, collects PDF paths, and passes them to the parser.
+The user provides one or more top-level directories for the plugin to scan for PDFs. These directories are saved in the shared catalog so future scans don't require re-prompting. The plugin scans after the workspace loads and when you select **Refresh** or run **Refresh library**. Each scan walks those directories, collects PDF paths, and passes them to the parser.
 
 ### Library Parsing
 
@@ -132,7 +141,7 @@ Since the catalog needs to be visible from every vault, and Obsidian vaults are 
 
 Rather than storing the catalog inside Obsidian's own app-level config folder (`%APPDATA%\obsidian` on Windows, etc.) — which is undocumented, internal Obsidian bookkeeping, not meant for plugin data — the catalog lives in a folder the plugin owns itself (default: `~/.obsidian-desktop-shelf/Catalog.json`, configurable in settings). Each vault installs and enables the plugin the normal way (a one-time step, same as any other plugin); what's shared is just the data file each instance points at, not the plugin's enabled/disabled state.
 
-On activation, the plugin looks for the catalog file at the configured path — uses it if found, creates it if missing — then periodically rescans and updates it.
+On activation, the plugin loads the catalog at the configured path, creating it if missing. It scans and saves updates after the workspace loads and on subsequent refreshes.
 
 Writes acquire an exclusive lock file, reread the latest catalog while holding the lock, merge the current vault's scan results, then write a unique temporary file and rename it over the catalog. A successfully scanned watched folder is authoritative for which paths remain in that folder; for duplicate paths, the record with the latest metadata-update attempt is retained. Entries outside the current vault's scanned folders and entries under folders that failed to scan are retained; newer metadata updates are merged regardless of scan success. If a process crashes while holding the lock, later writers time out with instructions to remove the stale lock only after confirming no plugin instance is using the catalog.
 

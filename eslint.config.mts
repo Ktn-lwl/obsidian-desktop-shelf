@@ -4,6 +4,7 @@ import { globalIgnores, defineConfig } from 'eslint/config';
 
 export default defineConfig(
 	globalIgnores([
+		'.github/modernize/.runtime/',
 		'node_modules',
 		'dist',
 		'esbuild.config.mjs',

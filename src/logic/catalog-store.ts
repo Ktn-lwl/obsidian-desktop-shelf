@@ -1,9 +1,10 @@
-import { mkdir, open, writeFile, readFile, rename, unlink, rm } from 'node:fs/promises';
+import { mkdir, open, writeFile, readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CatalogFile } from '../model/catalog';
 import { delay, throwIfAborted } from '../utils/cancellation';
 import { normalizeCatalog } from './manual-state';
-import { catalogWatchedFolders } from './catalog-settings';
+import { catalogWatchedFolders, ensureCatalogSettings } from './catalog-settings';
+import { clearImageCache } from './clear-image-cache';
 
 const CATALOG_LOCK_TIMEOUT_MS = 15_000;
 const CATALOG_LOCK_RETRY_MS = 100;
@@ -13,13 +14,19 @@ let temporaryFileCounter = 0;
 export class CatalogStore {
 	constructor(private readonly plugin: { catalogDir: string; catalogPath: string }) {}
 
-	async clear(): Promise<void> {
+	async clear(legacyFolders: readonly string[]): Promise<CatalogFile> {
 		await mkdir(this.plugin.catalogDir, { recursive: true });
-		await this.withLock(async () => {
-			await rm(join(this.plugin.catalogDir, 'covers'), { recursive: true, force: true });
-			await unlink(this.plugin.catalogPath).catch((error: NodeJS.ErrnoException) => {
-				if (error.code !== 'ENOENT') throw error;
-			});
+		return this.withLock(async () => {
+			const disk = await this.readCatalogFile();
+			const cleared: CatalogFile = {
+				lastUpdated: Math.max(Date.now(), (disk?.lastUpdated ?? 0) + 1),
+				data: {},
+				settings: disk?.settings,
+			};
+			ensureCatalogSettings(cleared, legacyFolders);
+			await clearImageCache(join(this.plugin.catalogDir, 'covers'));
+			await this.write(cleared);
+			return cleared;
 		});
 	}
 
@@ -34,22 +41,35 @@ export class CatalogStore {
 			await change(catalog);
 			normalizeCatalog(catalog);
 			catalog.lastUpdated = Math.max(Date.now(), catalog.lastUpdated + 1);
-			const tmp = `${this.plugin.catalogPath}.${process.pid}.${Date.now()}.${temporaryFileCounter++}.tmp`;
-			try {
-				throwIfAborted(signal);
-				await writeFile(tmp, JSON.stringify(catalog, null, 2), 'utf-8');
-				throwIfAborted(signal);
-				await rename(tmp, this.plugin.catalogPath);
-			} catch (error) {
-				await unlink(tmp).catch((cleanupError: NodeJS.ErrnoException) => {
-					if (cleanupError.code !== 'ENOENT') throw cleanupError;
-				});
-				throw error;
-			}
+			await this.write(catalog, signal);
 			return catalog;
 		}, signal);
 	}
 	async read(): Promise<CatalogFile | undefined> {
+		const catalog = await this.readCatalogFile();
+		if (catalog) {
+			catalogWatchedFolders(catalog);
+			normalizeCatalog(catalog);
+		}
+		return catalog;
+	}
+
+	private async write(catalog: CatalogFile, signal?: AbortSignal): Promise<void> {
+		const tmp = `${this.plugin.catalogPath}.${process.pid}.${Date.now()}.${temporaryFileCounter++}.tmp`;
+		throwIfAborted(signal);
+		try {
+			await writeFile(tmp, JSON.stringify(catalog, null, 2), 'utf-8');
+			throwIfAborted(signal);
+			await rename(tmp, this.plugin.catalogPath);
+		} catch (error) {
+			await unlink(tmp).catch((cleanupError: NodeJS.ErrnoException) => {
+				if (cleanupError.code !== 'ENOENT') throw cleanupError;
+			});
+			throw error;
+		}
+	}
+
+	private async readCatalogFile(): Promise<CatalogFile | undefined> {
 		let raw: string;
 		try {
 			raw = await readFile(this.plugin.catalogPath, 'utf-8');
@@ -69,10 +89,7 @@ export class CatalogStore {
 		) {
 			throw new Error(`Catalog has an invalid format: ${this.plugin.catalogPath}`);
 		}
-		const catalog = parsed as CatalogFile;
-		catalogWatchedFolders(catalog);
-		normalizeCatalog(catalog);
-		return catalog;
+		return parsed as CatalogFile;
 	}
 
 	private async withLock<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
