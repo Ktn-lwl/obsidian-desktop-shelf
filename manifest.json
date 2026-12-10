@@ -1,7 +1,7 @@
 {
 	"id": "desktop-shelf",
 	"name": "Desktop Shelf",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"minAppVersion": "1.14.2",
 	"description": "Unify books from across your local filesystem.",
 	"author": "Kitan",

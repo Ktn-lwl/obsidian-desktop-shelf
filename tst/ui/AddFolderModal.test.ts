@@ -4,14 +4,7 @@ import { readdir, stat } from 'node:fs/promises';
 import type { Dirent, Stats } from 'node:fs';
 
 import { AddFolderModal } from '../../src/ui/AddFolderModal';
-import {
-	App,
-	ButtonComponent,
-	keyboardEvent,
-	Modal,
-	Notice,
-	TextComponent,
-} from '../mocks/obsidian';
+import { App, ButtonComponent, Modal, Notice, TextComponent } from '../mocks/obsidian';
 
 vi.mock('node:fs/promises', () => ({
 	readdir: vi.fn(),
@@ -135,7 +128,7 @@ describe('AddFolderModal', () => {
 		new AddFolderModal(new App(), onSubmit);
 
 		lastText().simulateInput('/Users/kitan/Books');
-		lastText().inputEl.dispatchEvent(keyboardEvent('Enter'));
+		expect(Modal.instances.at(-1)!.scope.press('Enter', lastText().inputEl)).toBe(false);
 		await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled());
 
 		expect(onSubmit).toHaveBeenCalledWith('/Users/kitan/Books');
@@ -146,7 +139,7 @@ describe('AddFolderModal', () => {
 		const onSubmit = vi.fn();
 		new AddFolderModal(new App(), onSubmit);
 
-		lastText().inputEl.dispatchEvent(keyboardEvent('Enter'));
+		Modal.instances.at(-1)!.scope.press('Enter', lastText().inputEl);
 
 		expect(onSubmit).not.toHaveBeenCalled();
 		expect(mockStat).not.toHaveBeenCalled();
@@ -158,12 +151,19 @@ describe('AddFolderModal', () => {
 			const onSubmit = vi.fn();
 			new AddFolderModal(new App(), onSubmit);
 			lastText().simulateInput(path);
-			lastText().inputEl.dispatchEvent(keyboardEvent('Enter'));
+			Modal.instances.at(-1)!.scope.press('Enter', lastText().inputEl);
 			expect(lastButton().disabled).toBe(true);
 			expect(mockStat).not.toHaveBeenCalled();
 			expect(onSubmit).not.toHaveBeenCalled();
 		},
 	);
+
+	it('reserves Enter for the folder input and leaves buttons to their normal keyboard behavior', () => {
+		new AddFolderModal(new App(), vi.fn(), { initialPath: '/library' });
+		const cancel = ButtonComponent.instances[0]!;
+		expect(Modal.instances.at(-1)!.scope.press('Enter', cancel.buttonEl)).toBeUndefined();
+		expect(mockStat).not.toHaveBeenCalled();
+	});
 
 	it('shows a Notice and does not submit when the path does not exist', async () => {
 		mockStat.mockRejectedValue(new Error('ENOENT'));

@@ -76,11 +76,10 @@ export class AddFolderModal extends Modal {
 					submitButton.setDisabled(this.submitButtonIsDisabled());
 				});
 
-				txt.inputEl.addEventListener('keydown', (_evt: KeyboardEvent) => {
-					if (_evt.key === 'Enter' && !this.submitButtonIsDisabled()) {
-						_evt.preventDefault();
-						void submit();
-					}
+				this.scope.register(null, 'Enter', (event) => {
+					if (event.target !== txt.inputEl || this.submitButtonIsDisabled()) return;
+					void submit();
+					return false;
 				});
 
 				txt.setPlaceholder(join(homedir(), sep));

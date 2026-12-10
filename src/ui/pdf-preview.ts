@@ -61,7 +61,9 @@ async function renderFirstPage(
 	const data = await readFile(filepath, { signal });
 	const pdfjs = (await loadPdfJs()) as typeof import('pdfjs-dist');
 	throwIfAborted(signal);
-	const canvas = document.createElement('canvas');
+	const previewWindow = document.defaultView;
+	if (!previewWindow) throw new Error('PDF preview window unavailable');
+	const canvas = previewWindow.createEl('canvas');
 	const task = pdfjs.getDocument({ data: new Uint8Array(data), isEvalSupported: false });
 	const cancel = () => {
 		void task.destroy().catch(() => {});

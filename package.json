@@ -1,6 +1,6 @@
 {
 	"name": "desktop-library",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "Unify books from across your local filesystem to access in obsidian.",
 	"main": "main.js",
 	"type": "module",
