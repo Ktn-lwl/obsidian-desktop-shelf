@@ -30,4 +30,13 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	{
+		files: ['src/**/*.ts'],
+		rules: {
+			'obsidianmd/ui/sentence-case': [
+				'warn',
+				{ enforceCamelCaseLower: true, ignoreWords: ['ISBN', 'PDFs'] },
+			],
+		},
+	},
 );

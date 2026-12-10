@@ -31,8 +31,9 @@ function runtime() {
 			callback(new Blob([png], { type: 'image/png' }));
 		},
 	};
-	const document = { createElement: vi.fn(() => canvas) } as unknown as Document;
-	return { page, pdf, task, getDocument, document, dimensions };
+	const createEl = vi.fn(() => canvas);
+	const document = { defaultView: { createEl } } as unknown as Document;
+	return { page, pdf, task, getDocument, document, createEl, dimensions };
 }
 
 beforeEach(async () => {
@@ -48,7 +49,7 @@ afterEach(async () => {
 
 describe('PDF first-page previews', () => {
 	it('renders only page one within thumbnail bounds, caches PNG bytes and releases the PDF', async () => {
-		const { pdf, task, page, getDocument, document, dimensions } = runtime();
+		const { pdf, task, page, getDocument, document, createEl, dimensions } = runtime();
 		const signal = new AbortController().signal;
 		const covers = join(directory, 'covers');
 		expect(await loadPdfPreview({ filepath }, covers, signal, document)).toEqual(png);
@@ -61,6 +62,7 @@ describe('PDF first-page previews', () => {
 		expect(new Uint8Array(await readFile(join(covers, 'previews', files[0]!)))).toEqual(png);
 		expect(await loadPdfPreview({ filepath }, covers, signal, document)).toEqual(png);
 		expect(getDocument).toHaveBeenCalledOnce();
+		expect(createEl).toHaveBeenCalledExactlyOnceWith('canvas');
 		await writeFile(filepath, 'changed PDF bytes');
 		await utimes(filepath, new Date(), new Date(Date.now() + 2000));
 		await loadPdfPreview({ filepath }, covers, signal, document);

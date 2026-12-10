@@ -65,12 +65,20 @@ export class FakeEl {
 	}
 }
 
-export function keyboardEvent(key: string) {
-	return {
-		type: 'keydown',
-		key,
-		preventDefault: vi.fn(),
-	};
+class MockScope {
+	private handlers = new Map<string, (event: { target: FakeEl }) => false | void>();
+
+	register(
+		_modifiers: string[] | null,
+		key: string,
+		handler: (event: { target: FakeEl }) => false | void,
+	) {
+		this.handlers.set(key, handler);
+	}
+
+	press(key: string, target: FakeEl) {
+		return this.handlers.get(key)?.({ target });
+	}
 }
 
 /**
@@ -116,6 +124,7 @@ export class Modal {
 	app: ObsidianApp;
 	contentEl = new FakeEl();
 	modalEl = new FakeEl();
+	scope = new MockScope();
 	title = '';
 	setTitle(title: string): this {
 		this.title = title;

@@ -45,7 +45,7 @@ export class IdentifyBookModal extends Modal {
 		new Setting(this.contentEl).setName('ISBN').addText((text) =>
 			text
 				.setValue(input)
-				.setPlaceholder('10 or 13 digits')
+				.setPlaceholder('Enter 10 or 13 digits')
 				.onChange((value) => {
 					input = value;
 					error.setText('');
