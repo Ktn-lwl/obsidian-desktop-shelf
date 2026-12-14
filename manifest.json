@@ -1,9 +1,9 @@
 {
 	"id": "desktop-shelf",
 	"name": "Desktop Shelf",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"minAppVersion": "1.14.2",
-	"description": "Unify books from across your local filesystem.",
+	"description": "Browse and open PDF books from anywhere on your computer without copying them into your vault.",
 	"author": "Kitan",
 	"authorUrl": "https://github.com/Ktn-lwl",
 	"isDesktopOnly": true
